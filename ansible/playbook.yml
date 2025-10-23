@@ -1,0 +1,48 @@
+---
+- name: install docker runtime
+  hosts: all
+  become: true
+  tasks:
+  - name: install docker
+    apt:
+      name: docker.io
+      state: present
+
+- name: deploy nginx/apache servers
+  hosts: gcp_role_appserver
+  become: true
+  tasks:
+  - name: deploy nginx
+    community.docker.docker_container:
+      name: nginx
+      state: started
+      image: nginx:latest
+      ports:
+      - "8080:80"
+  - name: deploy apache
+    community.docker.docker_container:
+      name: apache
+      state: started
+      image: httpd:latest
+      ports:
+      - "8081:80"
+
+- name: deploy proxy
+  hosts: gcp_role_proxy
+  become: true
+  tasks:
+  - name: template_nginx_conf
+    template:
+      src: nginx.conf
+      dest: /nginx.conf
+  - name: deploy_proxy_container
+    community.docker.docker_container:
+      name: proxy
+      state: started
+      image: nginx:latest
+      ports:
+      - "80:80"
+      mounts:
+      - source: /nginx.conf
+        target: /etc/nginx/nginx.conf
+        type: "bind"
